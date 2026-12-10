@@ -1,0 +1,72 @@
+# Recommendation scoring configuration.
+#
+# These are engineering assumptions, not coefficients fitted to outcome data. The
+# supplied workbook has no order-outcome labels -- nothing records whether a
+# recommendation was ever accepted -- so there is nothing to train on, and a model
+# fitted to 1,000 synthetic rows would only launder those assumptions through a
+# regression. Keeping them here, named and explainable, is the honest form.
+#
+# Every weight set must sum to 1.0. If a feature is unavailable for a candidate, its
+# weight is redistributed across the features that are available rather than being
+# scored as zero, which would otherwise penalise a candidate for missing data.
+
+replenishment:
+  # due_score is the reorder-due ramp MULTIPLIED by recency_confidence, not a separate
+  # additive term. Confidence qualifies the due signal rather than standing beside it:
+  # "this is overdue" and "we are no longer sure the old interval applies" are not
+  # independent pieces of evidence. As additive features with a 0.15 weight the decay
+  # was too weak to matter -- an item abandoned for 45 days still outranked one
+  # genuinely at its reorder point, which is the exact failure the decay exists to stop.
+  due_score: 0.65                    # (reorder-due ramp x recency confidence)
+  historical_demand: 0.25            # average monthly quantity, normalised in-basket
+  stock_availability: 0.10           # available 1.0 / low 0.5 / out-of-stock filtered
+
+opportunity:
+  explicit_opportunity: 0.35         # named in Retailer_Preferences.Cross_Sell_Opportunity
+  brand_affinity: 0.25              # appears in Preferred_Brands
+  category_relevance: 0.20          # category the retailer already transacts in
+  not_regularly_purchased: 0.10      # genuinely new to this retailer
+  stock_availability: 0.10
+
+due_ratio_bands:
+  # days_since_last_order / purchase_frequency_days, mapped to a 0-1 due score.
+  #
+  # The ramp saturates at 1.50 deliberately. In this dataset 494 of 1,000 purchase rows
+  # sit above 1.50, because purchase frequencies are short (4-33 days) relative to
+  # days-since-last-order (7-45). An unbounded due score would therefore max out for
+  # half the catalogue and flatten the ranking into noise. Capping it and letting
+  # recency_confidence decay past the cap means historical demand becomes the
+  # tie-breaker among overdue items, which is the behaviour we want.
+  not_yet_due: 0.70                  # below this: not yet due
+  approaching: 1.00                  # 0.70-1.00: approaching the usual interval
+  likely_due: 1.50                   # 1.00-1.50: likely due; prioritise
+  score_not_yet_due_max: 0.20        # score ceiling while below not_yet_due
+  score_approaching_max: 0.60
+  score_likely_due_max: 1.00
+
+# Discovery: a product this retailer does not buy and that no explicit opportunity
+# names, offered because the rest of the market is buying it. Twenty-three of the
+# hundred retailers carry "No clear opportunity", and without this they would never
+# hear about anything outside their own history -- a call that can only ever re-sell
+# what they already stock has no growth in it.
+#
+# Deliberately weighted below an explicit opportunity: the workbook naming a specific
+# opportunity is better evidence than market-wide popularity, and when both exist the
+# named one should win.
+discovery:
+  peer_adoption: 0.45                # share of other retailers who buy it
+  peer_demand: 0.25                  # their mean monthly offtake, normalised
+  category_relevance: 0.15           # a category this retailer already sells into
+  brand_affinity: 0.15               # one of their stated preferred brands
+  stock_availability: 0.00           # applied as a hard filter, not a score
+
+limits:
+  max_recommendations: 3             # the foundation pack caps suggestions at 2-3
+  max_cross_sell: 1                  # at most one new-product pitch per call
+  reserve_slot_for_something_new: true   # a slate of three replenishments has no
+                                         # growth in it; keep one slot for a
+                                         # product they do not already buy
+  max_trade_up: 1
+  min_score_to_offer: 0.25           # below this, stay quiet rather than pad the call
+
+overdue_confidence_decay: 1.0        # recency_confidence = 1 / (1 + decay * (dr - cap))

@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# uv.lock is deliberately NOT ignored. Someone cloning this to review it should
+# install the exact resolution that the 855 tests were run against, not whatever
+# the resolver picks on the day.

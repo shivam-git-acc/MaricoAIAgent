@@ -41,27 +41,50 @@ language model at all** — 855 tests, no API key.
 | D | [deliverables/BUSINESS_IMPACT.md](deliverables/BUSINESS_IMPACT.md) |
 | E | [deliverables/FUTURE_ROADMAP.md](deliverables/FUTURE_ROADMAP.md) |
 
+### The two required decks
+
+| Deck | File |
+|---|---|
+| Solution presentation — architecture, technology stack, key integrations (5 slides) | [PDF](deliverables/slides/Marico_Solution_Presentation.pdf) · [PPTX](deliverables/slides/Marico_Solution_Presentation.pptx) |
+| Scalability approach — pilot to 5 lakh retailers across geographies and languages (3 slides) | [PDF](deliverables/slides/Marico_Scalability_Approach.pdf) · [PPTX](deliverables/slides/Marico_Scalability_Approach.pptx) |
+
+Both are drawn from the markdown deliverables above, which carry the full working. Each
+slide has speaker notes.
+
 ---
 
 ## Running it
 
-### Prerequisites
+### What you need before running
 
-PostgreSQL 14+, Python 3.12 (via [uv](https://docs.astral.sh/uv/)), Node 20+, and Google
-Chrome for voice. **No API key is required** — the deterministic agent is the default and
-runs the whole system, including every test.
+| | Why it is needed |
+|---|---|
+| **PostgreSQL 14+**, running locally | Every call state, order, consent record and audit row lives in Postgres. Two databases are used: `marico_sales` and `marico_sales_test`. |
+| **The supplied workbook, imported** | `Marico_Synthetic_Data.xlsx` at the repo root is the master data — 20 products, 100 retailers, 1,000 purchase records, 200 inventory snapshots. The agent reads nothing from Excel at runtime, so the import has to be run once before the system has anything to work with. |
+| **A Google Gemini API key** | This is the AI integration. It drives the live conversation when `LLM_PROVIDER=gemini`. Get one free at <https://aistudio.google.com/apikey> and put it in `backend/.env` as `GEMINI_API_KEY`. It is read only inside the provider adapter on the server, redacted from logs, and never reaches the browser. |
+| **Python 3.12** via [uv](https://docs.astral.sh/uv/), **Node 20+** | Backend and console. |
+| **Google Chrome** | Voice in the browser uses the Web Speech API. Text input works everywhere. |
+
+`setup.sh` does the first two for you: it creates the role and both databases, applies the
+migrations, and imports the workbook, printing the row counts so you can see it landed.
+The API key is the one thing it cannot fetch — add it to `backend/.env` yourself.
+
+**You can verify the prototype before you have a key.** The deterministic agent is the
+default, and it runs the whole system: all 855 tests and all nineteen challenge scenarios
+pass with no key and no network. The key is what turns on the Gemini-backed conversation.
 
 ### The short way
 
 ```bash
 ./setup.sh      # role, databases, dependencies, schema, data — then proves it
+                # then add GEMINI_API_KEY and LLM_PROVIDER=gemini to backend/.env
 ./run.sh        # API on :8000, console on :5173, Ctrl-C stops both
 ```
 
 `setup.sh` is safe to re-run: every step checks for its own result first, so a run that
 fails partway can be fixed and started again from the top. It installs nothing
-system-wide — the three prerequisites above are yours to provide, and it names the one
-that is missing rather than guessing.
+system-wide — PostgreSQL, uv and Node are yours to provide, and it names the one that is
+missing rather than guessing.
 
 Then open <http://localhost:5173>, pick **Sai Kirana Store (R043)** and press *Start
 call*. That retailer was chosen from the data: two of its distributor's lines are out of
@@ -71,6 +94,9 @@ availability, a unit conversion and a cross-sell without any seeding.
 The rest of this section is the same thing done by hand, for when a step needs changing.
 
 ### 1. Database
+
+PostgreSQL has to be running and reachable before anything else. Create the login role and
+the two databases:
 
 ```bash
 sudo -u postgres psql -c "CREATE ROLE $USER LOGIN PASSWORD 'marico_local' CREATEDB;"
@@ -89,6 +115,10 @@ uv venv --python 3.12 && uv sync --frozen --all-extras
 .venv/bin/python -m uvicorn app.main:app --reload
 ```
 
+The `import-workbook` line is the step that loads the supplied dataset. It is required:
+until it has run, the database is empty and no retailer can be called. It is also
+re-runnable — it upserts by stable key, so running it again is safe.
+
 The import should report 20 products, 100 retailers, 100 preference rows, 1,000 purchase
 records and 200 inventory snapshots, with zero rejections.
 
@@ -103,9 +133,10 @@ cd frontend && npm install && npm run dev
 
 Open <http://localhost:5173>. The console proxies the API, so one origin serves both.
 
-### 4. Optional: the Gemini-backed agent
+### 4. The Gemini API key — the AI integration
 
-Get a free key from <https://aistudio.google.com/apikey>, then in `backend/.env`:
+This is the step that turns on the live model-backed conversation. Get a free key from
+<https://aistudio.google.com/apikey>, then in `backend/.env`:
 
 ```dotenv
 LLM_PROVIDER=gemini

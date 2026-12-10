@@ -1,0 +1,29 @@
+# Secrets. backend/.gitignore covers backend/.env; this is the belt to that's braces,
+# because a key committed once stays in the history after it is deleted.
+.env
+*.env
+!*.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.local
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.swp
+
+# Logs and scratch
+*.log
+~$*

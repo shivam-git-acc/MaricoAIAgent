@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+/* Self-hosted, not fetched from a CDN. A telecalling console that needs the network
+   to render its own text is a console that looks broken on a bad connection, and the
+   demo machine's network is not ours to rely on.
+
+   Inter was named in this file for a long time without ever being loaded, so every
+   screen was rendering in whatever system-ui resolved to. Devanagari matters more
+   still: half of every transcript is Hindi script, and leaving it to the OS fallback
+   is what makes an Indian-language interface look like an afterthought. */
+@import "@fontsource-variable/inter";
+@import "@fontsource/noto-sans-devanagari/devanagari-400.css";
+@import "@fontsource/noto-sans-devanagari/devanagari-500.css";
+@import "@fontsource/noto-sans-devanagari/devanagari-600.css";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* One neutral ramp and one accent, plus semantic colours reserved for the two things
+   an operator must never misread: stock and conversation state. Nothing else gets a
+   colour, so a red chip always means the same thing wherever it appears.
+
+   Deliberately not Marico's brand palette or logo: this is a candidate prototype, and
+   dressing it as the real thing would misrepresent it. */
+@theme {
+  --color-ink-50:  oklch(0.985 0.002 250);
+  --color-ink-100: oklch(0.962 0.003 250);
+  --color-ink-200: oklch(0.912 0.005 250);
+  --color-ink-300: oklch(0.835 0.008 250);
+  --color-ink-400: oklch(0.671 0.012 250);
+  --color-ink-500: oklch(0.545 0.014 250);
+  --color-ink-600: oklch(0.438 0.014 250);
+  --color-ink-700: oklch(0.352 0.016 254);
+  --color-ink-800: oklch(0.252 0.018 256);
+  --color-ink-850: oklch(0.205 0.018 256);
+  --color-ink-900: oklch(0.168 0.018 258);
+  --color-ink-950: oklch(0.126 0.016 258);
+
+  --color-teal-300: oklch(0.812 0.094 196);
+  --color-teal-400: oklch(0.731 0.112 195);
+  --color-teal-500: oklch(0.645 0.112 195);
+  --color-teal-600: oklch(0.545 0.098 196);
+  --color-teal-700: oklch(0.442 0.080 197);
+
+  /* Devanagari ahead of the generic fallbacks, so a Hindi line is rendered by a face
+     designed for it rather than by whatever the OS substitutes glyph by glyph. */
+  --font-sans: "Inter Variable", "Noto Sans Devanagari", ui-sans-serif, system-ui,
+               "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo,
+               monospace;
+}
+
+@layer base {
+  html { color-scheme: light dark; }
+  html.dark { color-scheme: dark; }
+
+  body {
+    @apply bg-ink-100 text-ink-900 font-sans antialiased;
+    @apply dark:bg-ink-950 dark:text-ink-100;
+    /* Two very low-chroma washes rather than a flat fill. On a dark screen a single
+       flat colour reads as a void behind the panels; this gives them something to sit
+       on. Kept far below the threshold where it becomes decoration an operator would
+       notice after the first minute. */
+    background-image:
+      radial-gradient(1200px 600px at 15% -10%,
+        color-mix(in oklch, var(--color-teal-500) 7%, transparent), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%,
+        color-mix(in oklch, var(--color-teal-700) 6%, transparent), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  /* Hindi and the other Indic scripts carry taller ascenders and deeper matras than
+     Latin. Default leading crowds them; the transcript is the one place in this app
+     where that is immediately visible. */
+  :lang(hi), [lang="hi"] { line-height: 1.7; }
+
+  /* An operator reads this all day. Scrollbars stay visible but quiet. */
+  * { scrollbar-width: thin; scrollbar-color: var(--color-ink-400) transparent; }
+  .dark * { scrollbar-color: var(--color-ink-700) transparent; }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-teal-500;
+  }
+}
+
+@layer utilities {
+  .panel {
+    @apply bg-white border border-ink-200 rounded-xl;
+    @apply dark:bg-ink-900/85 dark:border-ink-800;
+    @apply shadow-sm dark:shadow-none;
+    /* A one-pixel highlight along the top edge. It is how a surface reads as lit from
+       above, and it is the cheapest way to separate stacked panels in a dark theme
+       without drawing another border. */
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, white 55%, transparent),
+      0 1px 2px 0 color-mix(in oklch, black 6%, transparent);
+    backdrop-filter: blur(6px);
+  }
+  .dark .panel {
+    box-shadow: inset 0 1px 0 0 color-mix(in oklch, white 5%, transparent);
+  }
+  /* The header is a strip, not a line of text above a line. Tinting it separates the
+     label from the data underneath at a glance, which matters when six panels are on
+     screen and the operator is looking for one of them. */
+  .panel-head {
+    @apply flex items-center gap-2 px-3 py-2;
+    @apply border-b border-ink-200 dark:border-ink-800;
+    @apply bg-ink-50/80 dark:bg-ink-850/50;
+    @apply rounded-t-xl;
+    @apply text-[10.5px] font-semibold uppercase tracking-[0.08em];
+    @apply text-ink-500 dark:text-ink-400;
+  }
+
+  /* The app bar. Given a surface of its own so the console reads as an application
+     rather than as panels loose on a page. */
+  .appbar {
+    @apply flex shrink-0 items-center gap-3 rounded-xl px-3 py-2;
+    @apply border border-ink-200 bg-white/80 dark:border-ink-800 dark:bg-ink-900/70;
+    backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, white 50%, transparent),
+      0 1px 3px 0 color-mix(in oklch, black 8%, transparent);
+  }
+  .dark .appbar {
+    box-shadow: inset 0 1px 0 0 color-mix(in oklch, white 6%, transparent);
+  }
+
+  /* The selected row in the call queue. A bar on the leading edge survives at a
+     glance in a list of a hundred; a background tint alone does not. */
+  .row-selected {
+    @apply bg-teal-500/12 dark:bg-teal-500/12;
+    box-shadow: inset 3px 0 0 0 var(--color-teal-500);
+  }
+
+  /* A figure worth reading from across a desk: the due ratio, the order value, the
+     line count. Distinct from the label beside it by size and weight, not colour. */
+  .stat {
+    @apply text-[15px] font-semibold tracking-tight;
+    font-variant-numeric: tabular-nums;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* A call is live. One dot, breathing, next to the session id -- enough to tell the
+     room the line is open without a banner taking a row of screen. */
+  .pulse { position: relative; }
+  .pulse::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: currentColor;
+    animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  /* A transcript line should arrive, not blink into place. Short and small: this is
+     an operator tool, and a long animation on every message becomes a stutter by the
+     tenth turn. */
+  .rise { animation: rise 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  /* Skeletons stand in for rows that are coming. The sweep is what distinguishes
+     "loading" from "broken" without a word of copy. */
+  .shimmer {
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklch, currentColor 9%, transparent) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse-ring {
+  0%        { opacity: 0.55; transform: scale(1); }
+  70%, 100% { opacity: 0;    transform: scale(2.4); }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* Three dots, each a beat behind the last. It reads as composing rather than as a
+   progress bar, which is honest: the turn has no measurable progress to report. */
+@keyframes thinking {
+  0%, 70%, 100% { opacity: 0.25; transform: translateY(0); }
+  35%           { opacity: 1;    transform: translateY(-2px); }
+}
+
+/* Someone who has asked their system not to animate things has asked for a reason,
+   and none of the above carries information that the still frame does not. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
